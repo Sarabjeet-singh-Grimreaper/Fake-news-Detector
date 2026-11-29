@@ -684,6 +684,193 @@ if (pulseBtn) {
     });
 }
 
+// ===================================================
+// IN-BROWSER CREDIBILITY SCANNER INTEGRATION (DESIGN.MD)
+// ===================================================
+const btnOpenAudit = document.getElementById('btn-open-audit');
+const btnCloseAudit = document.getElementById('btn-close-audit');
+const auditOverlay = document.getElementById('audit-drawer-overlay');
+const auditInput = document.getElementById('audit-input');
+const btnSubmitAudit = document.getElementById('btn-submit-audit');
+const auditResultBox = document.getElementById('audit-result-box');
+const auditVerdict = document.getElementById('audit-verdict');
+const auditRiskBadge = document.getElementById('audit-risk-badge');
+const auditScoreVal = document.getElementById('audit-score-val');
+const signalClickbait = document.getElementById('signal-clickbait');
+const signalLexical = document.getElementById('signal-lexical');
+const signalRhetoric = document.getElementById('signal-rhetoric');
+const auditReason = document.getElementById('audit-reason');
+const auditChipBtns = document.querySelectorAll('.audit-chip-btn');
+
+function openAuditModal() {
+    if (auditOverlay) {
+        auditOverlay.classList.add('active');
+        if (auditInput) auditInput.focus();
+    }
+}
+
+function closeAuditModal() {
+    if (auditOverlay) {
+        auditOverlay.classList.remove('active');
+    }
+}
+
+if (btnOpenAudit) btnOpenAudit.addEventListener('click', openAuditModal);
+if (btnCloseAudit) btnCloseAudit.addEventListener('click', closeAuditModal);
+if (auditOverlay) {
+    auditOverlay.addEventListener('click', (e) => {
+        if (e.target === auditOverlay) closeAuditModal();
+    });
+}
+
+// Preset chips click handler
+auditChipBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+        const claim = btn.getAttribute('data-claim');
+        if (auditInput && claim) {
+            auditInput.value = claim;
+            runClientSideAudit(claim);
+        }
+    });
+});
+
+// Client-side forensic audit engine
+function runClientSideAudit(text) {
+    if (!text || !text.trim()) return;
+    
+    const lower = text.toLowerCase();
+    
+    // 1. Check Panic Hoax & Conspiracy markers
+    const panicPatterns = [
+        /\bsecret government bunker\b/i, /\bmind control\b/i, /\bcloned politicians\b/i,
+        /\btotal manual reset\b/i, /\bbalances? (?:will be|are) set to zero\b/i,
+        /\bwithdraw cash immediately\b/i, /\bsecret microchips?\b/i,
+        /\bshare before (?:it gets|they) (?:deleted|banned|taken down)\b/i
+    ];
+    const isPanicHoax = panicPatterns.some(p => p.test(text));
+    
+    // 2. Clickbait & Urgency markers
+    const capsWords = (text.match(/\b[A-Z]{3,}\b/g) || []).length;
+    const exclamationMarks = (text.match(/!{1,}/g) || []).length;
+    const clickbaitWords = (lower.match(/\b(breaking|urgent|shocking|unbelievable|miracle|truth exposed|secret)\b/g) || []).length;
+    
+    let clickbaitScore = (clickbaitWords * 0.8) + (capsWords * 0.4) + (exclamationMarks * 0.5);
+    
+    // 3. Credibility Indicators
+    const credKeywords = (lower.match(/\b(scientists|researchers|university|announced|official|published|study|discovery|federal reserve|interest rates|settled|crude)\b/g) || []).length;
+    
+    // Compute Score
+    let score = 50;
+    let verdict = "CONTESTED / UNVERIFIED";
+    let verdictColor = "var(--accent-unverified)";
+    let riskLabel = "MODERATE THREAT LEVEL";
+    let reason = "Moderate linguistic signals. Manual verification across authoritative wire services is recommended.";
+    
+    if (isPanicHoax) {
+        score = 8;
+        verdict = "HIGH-RISK DISINFORMATION";
+        verdictColor = "var(--accent-fake)";
+        riskLabel = "CRITICAL RISK";
+        reason = "Severe viral panic hoax tropes and fabricated conspiracy markers detected with zero institutional attribution.";
+    } else if (clickbaitScore >= 2.0 && credKeywords === 0) {
+        score = 16;
+        verdict = "SENSATIONAL CLICKBAIT";
+        verdictColor = "var(--accent-fake)";
+        riskLabel = "HIGH THREAT LEVEL";
+        reason = "Exaggerated emotional lures, all-caps urgency framing, and sensational punctuation detected.";
+    } else if (credKeywords >= 2 && clickbaitScore <= 0.8) {
+        score = 88;
+        verdict = "VERIFIED AUTHENTIC";
+        verdictColor = "var(--accent-real)";
+        riskLabel = "LOW THREAT LEVEL";
+        reason = "Structured institutional reporting format. Objective lexicon aligns with verified scientific and economic journalism.";
+    } else if (credKeywords > clickbaitScore) {
+        score = 74;
+        verdict = "LIKELY AUTHENTIC";
+        verdictColor = "var(--accent-real)";
+        riskLabel = "LOW RISK";
+        reason = "Objective reporting tone with standard journalistic framing.";
+    } else {
+        score = 38;
+        verdict = "SUSPICIOUS / UNVERIFIED";
+        verdictColor = "var(--accent-unverified)";
+        riskLabel = "ELEVATED RISK";
+        reason = "Speculative terminology lacking direct citations or independent corroboration.";
+    }
+    
+    // Update Result UI
+    if (auditResultBox) {
+        auditResultBox.classList.add('active');
+        if (auditVerdict) {
+            auditVerdict.textContent = verdict;
+            auditVerdict.style.color = verdictColor;
+        }
+        if (auditScoreVal) {
+            auditScoreVal.textContent = `${score}%`;
+            auditScoreVal.style.color = verdictColor;
+        }
+        if (auditRiskBadge) {
+            auditRiskBadge.textContent = riskLabel;
+            auditRiskBadge.style.color = verdictColor;
+        }
+        if (signalClickbait) {
+            signalClickbait.textContent = clickbaitScore > 1.5 ? `High (${clickbaitScore.toFixed(1)})` : (clickbaitScore > 0.5 ? `Moderate (${clickbaitScore.toFixed(1)})` : `Low (${clickbaitScore.toFixed(1)})`);
+            signalClickbait.style.color = clickbaitScore > 1.5 ? "var(--accent-fake)" : "var(--accent-real)";
+        }
+        if (signalLexical) {
+            const uniqueTokens = new Set(text.toLowerCase().split(/\s+/)).size;
+            const lexPercent = Math.min(100, Math.round((uniqueTokens / Math.max(1, text.split(/\s+/).length)) * 100));
+            signalLexical.textContent = `${lexPercent}%`;
+        }
+        if (signalRhetoric) {
+            signalRhetoric.textContent = score >= 70 ? "Objective" : (score <= 30 ? "Sensational" : "Speculative");
+            signalRhetoric.style.color = verdictColor;
+        }
+        if (auditReason) {
+            auditReason.textContent = reason;
+            auditReason.style.borderLeftColor = verdictColor;
+        }
+    }
+    
+    // Connect directly to live particle dynamics!
+    if (score >= 70) {
+        triggerShockwave(width / 2, height / 2, '#10B981');
+        particles.forEach(p => {
+            const d = Math.hypot(p.x - width / 2, p.y - height / 2);
+            if (d < 350) p.type = 'real';
+        });
+        playPulseSound();
+    } else if (score <= 35) {
+        for (let i = 0; i < 20; i++) {
+            particles.push(new Particle(Math.random() * width, Math.random() * height, 'fake'));
+        }
+        triggerShockwave(Math.random() * width, Math.random() * height, '#F43F5E');
+        playBurstSound();
+    } else {
+        triggerShockwave(width / 2, height / 2, '#F59E0B');
+    }
+}
+
+if (btnSubmitAudit) {
+    btnSubmitAudit.addEventListener('click', () => {
+        if (auditInput) {
+            initAudio();
+            runClientSideAudit(auditInput.value);
+        }
+    });
+}
+
+// Global keyboard shortcut: 'T' opens the audit modal
+window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        openAuditModal();
+    } else if (e.key === 'Escape') {
+        closeAuditModal();
+    }
+});
+
 // Launch Engine
 resizeCanvas();
 initParticles();

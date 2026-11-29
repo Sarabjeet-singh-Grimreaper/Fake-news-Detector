@@ -1,5 +1,11 @@
 import sys
 import os
+
+from streamlit.runtime import exists
+if not exists():
+    import subprocess
+    sys.exit(subprocess.call([sys.executable, "-m", "streamlit", "run", os.path.abspath(__file__)] + sys.argv[1:]))
+
 import streamlit as st
 import streamlit.components.v1 as components
 import pickle
@@ -36,20 +42,22 @@ def render_html(html_str: str):
 # 2. Cyber-Security / Dark-Mode Design Tokens & Style Injection
 render_html("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
     
-    /* Root styling and backgrounds */
+    /* Root & Canvas - DESIGN.MD Standard */
     .stApp {
-        background-color: #030712 !important;
-        background-image: radial-gradient(circle at 80% 15%, #0B192C 0%, #030712 75%) !important;
+        background-color: #05070B !important;
+        background-image: 
+            radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 60%),
+            radial-gradient(circle at 90% 20%, rgba(37, 99, 235, 0.05) 0%, transparent 50%) !important;
         color: #F8FAFC !important;
-        font-family: 'Plus Jakarta Sans', sans-serif !important;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
     
-    /* Clean sidebar design */
+    /* Clean, Inky Obsidian Sidebar */
     div[data-testid="stSidebar"] {
-        background-color: #080D1A !important;
-        border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+        background-color: #080C14 !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
     }
     
     /* Accessible Focus Indicators */
@@ -58,55 +66,55 @@ render_html("""
         outline-offset: 2px !important;
     }
     
-    /* Glassmorphism custom cards */
+    /* Hairline Cards (Raycast/Linear Standard) */
     .premium-card {
-        background: rgba(15, 23, 42, 0.7) !important;
-        backdrop-filter: blur(20px) !important;
-        -webkit-backdrop-filter: blur(20px) !important;
+        background: rgba(13, 19, 34, 0.72) !important;
+        backdrop-filter: blur(24px) !important;
+        -webkit-backdrop-filter: blur(24px) !important;
         border: 1px solid rgba(255, 255, 255, 0.08) !important;
         border-radius: 16px !important;
-        padding: 1.35rem !important;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+        padding: 1.5rem !important;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
         margin-bottom: 1.25rem !important;
         transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
     
     .premium-card:hover {
-        border-color: rgba(56, 189, 248, 0.3) !important;
-        box-shadow: 0 15px 40px rgba(56, 189, 248, 0.1) !important;
+        border-color: rgba(56, 189, 248, 0.35) !important;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 25px rgba(56, 189, 248, 0.12) !important;
         transform: translateY(-2px) !important;
     }
     
-    /* Modern buttons */
+    /* Action Buttons */
     div.stButton > button {
         background: linear-gradient(135deg, #0284C7 0%, #2563EB 100%) !important;
         color: #FFFFFF !important;
-        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
         border-radius: 10px !important;
-        padding: 0.75rem 1.5rem !important;
+        padding: 0.75rem 1.6rem !important;
         font-family: 'Outfit', sans-serif !important;
         font-weight: 700 !important;
         text-transform: uppercase !important;
         font-size: 0.82rem !important;
-        letter-spacing: 0.05em !important;
-        box-shadow: 0 4px 15px rgba(37, 99, 235, 0.35) !important;
+        letter-spacing: 0.06em !important;
+        box-shadow: 0 4px 20px rgba(37, 99, 235, 0.4) !important;
         transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
 
     div.stButton > button:hover {
         transform: translateY(-2px) !important;
-        box-shadow: 0 8px 25px rgba(37, 99, 235, 0.5) !important;
-        border-color: rgba(255, 255, 255, 0.3) !important;
+        box-shadow: 0 8px 30px rgba(37, 99, 235, 0.65) !important;
+        border-color: rgba(255, 255, 255, 0.35) !important;
     }
     
     /* Modern Streamlit Tabs */
     button[data-baseweb="tab"] {
         font-family: 'Outfit', sans-serif !important;
         font-weight: 600 !important;
-        font-size: 0.88rem !important;
+        font-size: 0.9rem !important;
         color: #94A3B8 !important;
         border-radius: 8px 8px 0 0 !important;
-        padding: 0.65rem 1.1rem !important;
+        padding: 0.7rem 1.25rem !important;
         transition: all 0.2s ease !important;
     }
     
@@ -115,92 +123,77 @@ render_html("""
         border-bottom-color: #38BDF8 !important;
     }
     
-    /* Modern text input and text area styling */
+    /* Input & Textarea */
     div[data-baseweb="input"], div[data-baseweb="textarea"] {
-        background-color: rgba(15, 23, 42, 0.8) !important;
-        border: 1px solid rgba(255, 255, 255, 0.1) !important;
-        border-radius: 10px !important;
+        background-color: rgba(13, 19, 34, 0.85) !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        border-radius: 12px !important;
         transition: all 0.2s ease !important;
     }
     
     div[data-baseweb="input"]:focus-within, div[data-baseweb="textarea"]:focus-within {
         border-color: #38BDF8 !important;
-        box-shadow: 0 0 0 1px #38BDF8, 0 0 15px rgba(56, 189, 248, 0.25) !important;
+        box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
     }
     
-    /* Headline styling */
+    /* Hero Title */
     .hero-title {
         font-family: 'Outfit', sans-serif;
-        font-size: 2.8rem;
-        font-weight: 800;
-        background: linear-gradient(135deg, #FFFFFF 0%, #94A3B8 100%);
+        font-size: 2.75rem;
+        font-weight: 900;
+        background: linear-gradient(135deg, #FFFFFF 0%, #CBD5E1 60%, #94A3B8 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         letter-spacing: -0.03em;
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.4rem;
+        line-height: 1.15;
     }
     
-    /* Chip style tags with hover transitions */
+    /* Chips */
     .chip {
         display: inline-block;
-        padding: 0.5rem 1rem;
-        border-radius: 12px;
+        padding: 0.45rem 0.9rem;
+        border-radius: 10px;
         font-size: 0.8rem;
         font-weight: 600;
-        margin: 0.3rem;
+        margin: 0.25rem;
         border: 1px solid transparent;
         transition: all 0.2s ease;
-        cursor: help;
     }
     .chip-green {
         background-color: rgba(16, 185, 129, 0.12);
         color: #34D399;
-        border-color: rgba(16, 185, 129, 0.3);
+        border-color: rgba(16, 185, 129, 0.32);
     }
     .chip-green:hover {
         background-color: rgba(16, 185, 129, 0.22);
         border-color: #10B981;
-        transform: scale(1.03);
+        transform: scale(1.02);
     }
     .chip-red {
         background-color: rgba(244, 63, 94, 0.12);
         color: #FB7185;
-        border-color: rgba(244, 63, 94, 0.3);
+        border-color: rgba(244, 63, 94, 0.32);
     }
     .chip-red:hover {
         background-color: rgba(244, 63, 94, 0.22);
         border-color: #F43F5E;
-        transform: scale(1.03);
+        transform: scale(1.02);
     }
     
-    /* Progress bar labels styling */
-    .bar-label-container {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #94A3B8;
-        margin-bottom: 0.25rem;
-        margin-top: 0.75rem;
+    .pulse-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #10B981;
+        box-shadow: 0 0 8px #10B981;
+        animation: pulseAnimation 2s infinite ease-in-out;
     }
-    
-    /* Custom pipeline process node styling */
-    .pipeline-step {
-        display: inline-flex;
-        align-items: center;
-        background: #0F172A;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 0.5rem 1rem;
-        border-radius: 8px;
-        font-size: 0.8rem;
-        color: #94A3B8;
-        font-weight: 600;
-        margin: 0.25rem;
-    }
-    .pipeline-step-active {
-        border-color: #38BDF8;
-        color: #38BDF8;
-        box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    @keyframes pulseAnimation {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+        70% { transform: scale(1.15); box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
 </style>
 """)
@@ -577,40 +570,70 @@ else:
                 
                 # ================= TAB 1: OVERVIEW =================
                 with tab_overview:
-                    ml_c = "#22C55E" if signals['ml_prediction'] == "Real" else "#EF4444"
-                    # Giant Hero Card
+                    ml_c = "#10B981" if signals['ml_prediction'] == "Real" else "#F43F5E"
+                    needle_angle = -90 + (composite_score / 100.0) * 180.0
+                    
+                    # Giant Hero Forensic Card with SVG Radial Speedometer
                     render_html(f"""
-                    <div style='text-align: center; padding: 2.5rem 1.5rem; border-radius: 16px; background-color: #111827; border: 1px solid #1E293B; margin-bottom: 2rem; box-shadow: 0 10px 30px rgba(0,0,0,0.4);'>
-                        <div style='color: #94A3B8; font-size: 0.8rem; text-transform: uppercase; font-weight: 800; letter-spacing: 0.12em; margin-bottom: 0.75rem;'>🛡️ MULTI-SIGNAL CREDIBILITY AUDIT</div>
-                        <h1 style='color: {verdict_color}; margin: 0; font-size: 3rem; font-family: Outfit; font-weight: 900; letter-spacing: -0.02em;'>{verdict.upper()}</h1>
-                        <h2 style='color: #FFFFFF; margin: 8px 0 0 0; font-size: 2.2rem; font-weight: 800;'>{composite_score:.0f}%</h2>
-                        <p style='color: #94A3B8; font-size: 0.95rem; margin: 4px 0 16px 0; font-weight: 600; text-transform: uppercase;'>{confidence_tier} • {risk_label}</p>
+                    <div style='text-align: center; padding: 2.25rem 1.5rem; border-radius: 20px; background: rgba(13, 19, 34, 0.78); backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 1.5rem; box-shadow: 0 20px 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.06);'>
+                        <div style='display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 9999px; padding: 4px 14px; font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: #94A3B8; letter-spacing: 0.08em; margin-bottom: 0.5rem;'>
+                            <span class='pulse-dot' style='background-color: {verdict_color}; box-shadow: 0 0 8px {verdict_color};'></span>
+                            MULTI-SIGNAL CREDIBILITY FORENSICS
+                        </div>
+                        
+                        <!-- SVG Radial Speedometer Gauge -->
+                        <div style='display: flex; justify-content: center; margin: 10px auto 0 auto;'>
+                            <svg width='280' height='145' viewBox='0 0 200 110'>
+                                <defs>
+                                    <linearGradient id='gaugeGrad' x1='0%' y1='0%' x2='100%' y2='0%'>
+                                        <stop offset='0%' stop-color='#F43F5E'/>
+                                        <stop offset='45%' stop-color='#F59E0B'/>
+                                        <stop offset='100%' stop-color='#10B981'/>
+                                    </linearGradient>
+                                    <filter id='needleGlow' x='-30%' y='-30%' width='160%' height='160%'>
+                                        <feGaussianBlur stdDeviation='2.5' result='blur'/>
+                                        <feComposite in='SourceGraphic' in2='blur' operator='over'/>
+                                    </filter>
+                                </defs>
+                                <path d='M 20 100 A 80 80 0 0 1 180 100' fill='none' stroke='rgba(255,255,255,0.07)' stroke-width='14' stroke-linecap='round'/>
+                                <path d='M 20 100 A 80 80 0 0 1 180 100' fill='none' stroke='url(#gaugeGrad)' stroke-width='14' stroke-linecap='round' opacity='0.9'/>
+                                <g transform='translate(100, 100) rotate({needle_angle})' filter='url(#needleGlow)'>
+                                    <line x1='0' y1='0' x2='0' y2='-74' stroke='{verdict_color}' stroke-width='3.5' stroke-linecap='round'/>
+                                    <circle cx='0' cy='0' r='6.5' fill='{verdict_color}'/>
+                                    <circle cx='0' cy='0' r='2.5' fill='#05070B'/>
+                                </g>
+                            </svg>
+                        </div>
+
+                        <h1 style='color: {verdict_color}; margin: -5px 0 0 0; font-size: 2.85rem; font-family: Outfit; font-weight: 900; letter-spacing: -0.02em; text-shadow: 0 0 25px {verdict_color}33;'>{verdict.upper()}</h1>
+                        <h2 style='color: #FFFFFF; margin: 4px 0 0 0; font-size: 2.2rem; font-family: JetBrains Mono; font-weight: 800;'>{composite_score:.0f}% <span style='font-size: 1rem; color: #64748B; font-weight: 600;'>TRUTH SCORE</span></h2>
+                        <p style='color: #94A3B8; font-size: 0.85rem; margin: 4px 0 16px 0; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;'>{confidence_tier} • {risk_label}</p>
                         
                         <!-- Direct Comparison Badges -->
-                        <div style='display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 0 auto 20px auto; max-width: 650px;'>
-                            <div style='background: rgba(255,255,255,0.06); padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);'>
+                        <div style='display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 0 auto 16px auto; max-width: 650px;'>
+                            <div style='background: rgba(255,255,255,0.04); padding: 7px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 8px;'>
                                 <span style='color: #94A3B8; font-size: 0.75rem; text-transform: uppercase; font-weight: 700;'>🤖 ML Classifier ({selected_model_name}):</span>
-                                <span style='color: {ml_c}; font-weight: 800; margin-left: 6px; font-size: 0.95rem;'>{signals['ml_prediction'].upper()} ({signals['ml_confidence']:.1f}%)</span>
+                                <span style='color: {ml_c}; font-weight: 800; font-size: 0.92rem; font-family: JetBrains Mono;'>{signals['ml_prediction'].upper()} ({signals['ml_confidence']:.1f}%)</span>
                             </div>
-                            <div style='background: rgba(255,255,255,0.06); padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);'>
+                            <div style='background: rgba(255,255,255,0.04); padding: 7px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 8px;'>
                                 <span style='color: #94A3B8; font-size: 0.75rem; text-transform: uppercase; font-weight: 700;'>🎯 Final Decision:</span>
-                                <span style='color: {verdict_color}; font-weight: 800; margin-left: 6px; font-size: 0.95rem;'>{verdict.upper()}</span>
+                                <span style='color: {verdict_color}; font-weight: 800; font-size: 0.92rem;'>{verdict.upper()}</span>
                             </div>
                         </div>
 
-                        <!-- Gauge Meter -->
-                        <div style='max-width: 450px; margin: 0 auto;'>
-                            <div style='display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; color: #94A3B8; margin-bottom: 0.25rem;'>
-                                <span>THREAT & DECEPTION RISK ASSESSMENT</span>
-                                <span style='color: {risk_color};'>{risk_label}</span>
+                        <!-- Threat Level Bar -->
+                        <div style='max-width: 440px; margin: 0 auto;'>
+                            <div style='display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: 700; color: #94A3B8; margin-bottom: 0.25rem;'>
+                                <span>THREAT RISK ASSESSMENT</span>
+                                <span style='color: {risk_color}; font-family: JetBrains Mono;'>{risk_label}</span>
                             </div>
-                            <div style='background-color: #1E293B; height: 12px; border-radius: 9999px; overflow: hidden;'>
-                                <div style='background-color: {risk_color}; width: {risk_score:.0f}%; height: 100%;'></div>
+                            <div style='background-color: rgba(255,255,255,0.06); height: 10px; border-radius: 9999px; overflow: hidden;'>
+                                <div style='background: linear-gradient(90deg, #10B981 0%, #F59E0B 50%, #F43F5E 100%); width: {risk_score:.0f}%; height: 100%;'></div>
                             </div>
-                            <div style='text-align: right; font-size: 0.7rem; color: #64748B; margin-top: 0.25rem;'>Risk Index: {risk_score:.0f} / 100</div>
+                            <div style='text-align: right; font-size: 0.68rem; color: #64748B; margin-top: 0.25rem; font-family: JetBrains Mono;'>Threat Index: {risk_score:.0f} / 100</div>
                         </div>
                         
-                        <p style='margin: 20px auto 0 auto; color: #E2E8F0; max-width: 750px; font-size: 0.9rem; line-height: 1.5; border-top: 1px solid #1E293B; padding-top: 14px;'>
+                        <p style='margin: 16px auto 0 auto; color: #CBD5E1; max-width: 720px; font-size: 0.88rem; line-height: 1.55; border-top: 1px solid rgba(255,255,255,0.07); padding-top: 12px;'>
                             <strong>Assessment Context:</strong> {reason}
                         </p>
                     </div>
@@ -620,36 +643,36 @@ else:
                     kpi_col1, kpi_col2, kpi_col3, kpi_col4 = st.columns(4)
                     with kpi_col1:
                         render_html(f"""
-                        <div style='background: #111827; border: 1px solid #1E293B; border-radius: 12px; padding: 1.25rem; text-align: center;'>
-                            <div style='font-size: 0.75rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>🧠 ML Consensus</div>
-                            <div style='font-size: 1.8rem; font-weight: 800; color: {ml_c}; margin-top: 5px; font-family: Outfit;'>{signals['ml_score']:.0f}%</div>
-                            <div style='font-size: 0.7rem; color: #64748B;'>{signals['ml_prediction']} ({signals['ml_confidence']:.0f}%)</div>
+                        <div style='background: rgba(13, 19, 34, 0.72); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 1.25rem; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.4);'>
+                            <div style='font-size: 0.72rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>🧠 ML Consensus</div>
+                            <div style='font-size: 1.85rem; font-weight: 800; color: {ml_c}; margin-top: 4px; font-family: Outfit;'>{signals['ml_score']:.0f}%</div>
+                            <div style='font-size: 0.7rem; color: #64748B; font-family: JetBrains Mono;'>{signals['ml_prediction']} ({signals['ml_confidence']:.0f}%)</div>
                         </div>
                         """)
                     with kpi_col2:
-                        rt_c = "#22C55E" if signals['realtime_score'] > 70 else ("#F59E0B" if signals['realtime_score'] > 45 else "#EF4444")
+                        rt_c = "#10B981" if signals['realtime_score'] > 70 else ("#F59E0B" if signals['realtime_score'] > 45 else "#F43F5E")
                         render_html(f"""
-                        <div style='background: #111827; border: 1px solid #1E293B; border-radius: 12px; padding: 1.25rem; text-align: center;'>
-                            <div style='font-size: 0.75rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>🌐 Live Corroboration</div>
-                            <div style='font-size: 1.8rem; font-weight: 800; color: {rt_c}; margin-top: 5px; font-family: Outfit;'>{signals['realtime_score']:.0f}%</div>
+                        <div style='background: rgba(13, 19, 34, 0.72); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 1.25rem; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.4);'>
+                            <div style='font-size: 0.72rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>🌐 Live Corroboration</div>
+                            <div style='font-size: 1.85rem; font-weight: 800; color: {rt_c}; margin-top: 4px; font-family: Outfit;'>{signals['realtime_score']:.0f}%</div>
                             <div style='font-size: 0.7rem; color: #64748B;'>{realtime_details.get('badge', 'Unverified')}</div>
                         </div>
                         """)
                     with kpi_col3:
-                        dom_c = "#22C55E" if signals['domain_score'] > 75 else ("#F59E0B" if signals['domain_score'] > 45 else "#EF4444")
+                        dom_c = "#10B981" if signals['domain_score'] > 75 else ("#F59E0B" if signals['domain_score'] > 45 else "#F43F5E")
                         render_html(f"""
-                        <div style='background: #111827; border: 1px solid #1E293B; border-radius: 12px; padding: 1.25rem; text-align: center;'>
-                            <div style='font-size: 0.75rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>🏛️ Domain Trust</div>
-                            <div style='font-size: 1.8rem; font-weight: 800; color: {dom_c}; margin-top: 5px; font-family: Outfit;'>{signals['domain_score']:.0f}%</div>
+                        <div style='background: rgba(13, 19, 34, 0.72); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 1.25rem; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.4);'>
+                            <div style='font-size: 0.72rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>🏛️ Domain Trust</div>
+                            <div style='font-size: 1.85rem; font-weight: 800; color: {dom_c}; margin-top: 4px; font-family: Outfit;'>{signals['domain_score']:.0f}%</div>
                             <div style='font-size: 0.7rem; color: #64748B;'>{signals['domain_badge']}</div>
                         </div>
                         """)
                     with kpi_col4:
-                        st_c = "#22C55E" if signals['stylistic_score'] > 60 else ("#F59E0B" if signals['stylistic_score'] > 40 else "#EF4444")
+                        st_c = "#10B981" if signals['stylistic_score'] > 60 else ("#F59E0B" if signals['stylistic_score'] > 40 else "#F43F5E")
                         render_html(f"""
-                        <div style='background: #111827; border: 1px solid #1E293B; border-radius: 12px; padding: 1.25rem; text-align: center;'>
-                            <div style='font-size: 0.75rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>✍️ Stylometric Quality</div>
-                            <div style='font-size: 1.8rem; font-weight: 800; color: {st_c}; margin-top: 5px; font-family: Outfit;'>{signals['stylistic_score']:.0f}%</div>
+                        <div style='background: rgba(13, 19, 34, 0.72); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 1.25rem; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.4);'>
+                            <div style='font-size: 0.72rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>✍️ Stylometric Quality</div>
+                            <div style='font-size: 1.85rem; font-weight: 800; color: {st_c}; margin-top: 4px; font-family: Outfit;'>{signals['stylistic_score']:.0f}%</div>
                             <div style='font-size: 0.7rem; color: #64748B;'>Writing Integrity</div>
                         </div>
                         """)

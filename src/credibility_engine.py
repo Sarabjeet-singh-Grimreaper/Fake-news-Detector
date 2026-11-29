@@ -13,6 +13,16 @@ SATIRE_KEYWORDS = [
     r'\bconfirmed that nothing\b', r'\bsatire\b', r'\bparody\b', r'\bhumor\b'
 ]
 
+PANIC_HOAX_PATTERNS = [
+    r'\btotal manual reset\b', r'\bbalances? (?:will be|are) set to zero\b',
+    r'\bwithdraw cash immediately\b', r'\bstate-issued credit coupons\b',
+    r'\bsecret microchips?\b', r'\bkill switch (?:activated|enabled)\b',
+    r'\bfinancial martial law\b', r'\bpower grid (?:shut down|collapse) tonight\b',
+    r'\bmiracle cure (?:they|big pharma) (?:don\'t|doesn\'t) want you to know\b',
+    r'\bshare before (?:it gets|they) (?:deleted|banned|taken down)\b',
+    r'\bforced vaccination roundup\b', r'\bwater supply (?:poisoned|contaminated)\b'
+]
+
 def check_satirical_patterns(text: str) -> float:
     """
     Evaluates whether text contains classic rhetorical parody/satire tropes.
@@ -104,6 +114,12 @@ def evaluate_comprehensive_credibility(
     satire_prob = check_satirical_patterns(text) or (check_satirical_patterns(title) if title else 0.0)
     is_satire_domain = dom_result.get("badge") == "Satire / Parody"
     
+    # Check for viral panic / emergency hoaxes
+    text_lower = text.lower()
+    title_lower = title.lower() if title else ""
+    is_panic_hoax = any(re.search(pat, text_lower) for pat in PANIC_HOAX_PATTERNS) or \
+                    (any(re.search(pat, title_lower) for pat in PANIC_HOAX_PATTERNS) if title_lower else False)
+
     # --- FUSION ENGINE DECISION LOGIC ---
     # Case A: Explicit Fact-Check Debunk Alert
     if realtime_result.get("fact_check_alert"):
@@ -114,8 +130,18 @@ def evaluate_comprehensive_credibility(
         risk_color = "#EF4444"
         confidence_tier = "High Confidence"
         reason = f"Explicit fact-check debunk detected on live news wires ({realtime_result.get('fact_check_details')})."
-        
-    # Case B: Satire or Parody
+
+    # Case B: Viral Panic Hoax without verified wire corroboration
+    elif is_panic_hoax and (realtime_result.get("trusted_matches", 0) < 2 or dom_result.get("badge") != "Trusted"):
+        composite_score = 14.0
+        verdict = "Debunked / False Claim"
+        verdict_color = "#EF4444"
+        risk_label = "CRITICAL RISK"
+        risk_color = "#EF4444"
+        confidence_tier = "High Confidence"
+        reason = "Content exhibits viral emergency panic hoax tropes with zero corroboration on verified news wires."
+
+    # Case C: Satire or Parody
     elif is_satire_domain or (satire_prob >= 0.7 and corroboration_score <= 60):
         composite_score = 15.0
         verdict = "Satire / Parody"
@@ -125,7 +151,7 @@ def evaluate_comprehensive_credibility(
         confidence_tier = "High Confidence"
         reason = "Content exhibits recognized satirical phrasing or originates from a known humor/satire publisher."
         
-    # Case C: High Clickbait Sensationalism
+    # Case D: High Clickbait Sensationalism
     elif clickbait >= 1.8:
         composite_score = 18.0
         verdict = "Clickbait / Sensationalism"
@@ -135,7 +161,7 @@ def evaluate_comprehensive_credibility(
         confidence_tier = "High Confidence"
         reason = "Severe sensational clickbait patterns detected (exaggerated emotional headlines, urgency lures, excessive punctuation)."
 
-    # Case D: Known Low-Trust / Disinformation Domain
+    # Case E: Known Low-Trust / Disinformation Domain
     elif dom_result.get("badge") == "Low Trust":
         composite_score = min(25.0, (ml_score * 0.3 + domain_score * 0.7))
         verdict = "Likely Fake / Disinformation"
@@ -145,15 +171,15 @@ def evaluate_comprehensive_credibility(
         confidence_tier = "High Confidence"
         reason = f"Publisher domain ({dom_result.get('domain')}) has a documented record of unverified or fabricated claims."
 
-    # Case E: High-Confidence ML Fake with Zero Corroborating Wires
-    elif ml_score <= 40.0 and realtime_result.get("trusted_matches", 0) == 0 and realtime_result.get("articles_found", 0) <= 1:
-        composite_score = min(32.0, ml_score * 0.6 + corroboration_score * 0.4)
+    # Case F: ML Model Predicts Fake with Zero Verified News Wires
+    elif (ml_score < 50.0 or ml_pred == 0) and realtime_result.get("trusted_matches", 0) == 0 and dom_result.get("badge") != "Trusted":
+        composite_score = min(35.0, ml_score * 0.70 + corroboration_score * 0.30)
         verdict = "Likely Fake"
         verdict_color = "#EF4444"
         risk_label = "HIGH RISK"
         risk_color = "#EF4444"
-        confidence_tier = "High Confidence" if ml_score <= 30 else "Moderate Confidence"
-        reason = "Stylistic markers strongly resemble fabricated reports, and zero corroborating reports were found on global news wires."
+        confidence_tier = "High Confidence" if ml_score <= 35.0 else "Moderate Confidence"
+        reason = "Stylistic markers resemble fabricated reports, and zero corroborating reports were found on verified global news wires."
 
     # Case F: Strong Live Corroboration by Verified News Wires (e.g. Reuters, AP, BBC)
     elif realtime_result.get("trusted_matches", 0) >= 2 or (realtime_result.get("trusted_matches", 0) >= 1 and dom_result.get("badge") == "Trusted"):
@@ -167,13 +193,23 @@ def evaluate_comprehensive_credibility(
         
     # Case G: Moderate Live Corroboration or Single Tier-1 Wire
     elif realtime_result.get("trusted_matches", 0) == 1:
-        composite_score = max(76.0, 0.45 * corroboration_score + 0.30 * ml_score + 0.15 * domain_score + 0.10 * stylistic_score)
-        verdict = "Likely Real News"
-        verdict_color = "#22C55E"
-        risk_label = "LOW RISK"
-        risk_color = "#22C55E"
-        confidence_tier = "Moderate Confidence"
-        reason = "Corroborated by active global news wire reports matching this topic."
+        if ml_score < 35.0 or ml_pred == 0:
+            # Conflict guard: ML model strongly detects fake linguistics despite a single wire hit
+            composite_score = min(42.0, 0.45 * ml_score + 0.35 * corroboration_score + 0.20 * stylistic_score)
+            verdict = "Unverified / Contested Claim"
+            verdict_color = "#EAB308"
+            risk_label = "MODERATE RISK"
+            risk_color = "#EAB308"
+            confidence_tier = "Moderate Confidence"
+            reason = "A single news wire hit was detected, but linguistic markers indicate high likelihood of fabricated framing."
+        else:
+            composite_score = max(76.0, 0.45 * corroboration_score + 0.30 * ml_score + 0.15 * domain_score + 0.10 * stylistic_score)
+            verdict = "Likely Real News"
+            verdict_color = "#22C55E"
+            risk_label = "LOW RISK"
+            risk_color = "#22C55E"
+            confidence_tier = "Moderate Confidence"
+            reason = "Corroborated by active global news wire reports matching this topic."
         
     # Case H: General Multi-Source Weighted Fusion
     else:

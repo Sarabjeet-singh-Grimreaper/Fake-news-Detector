@@ -21,7 +21,11 @@ HIGH_AUTHORITY_SOURCES = {
     "the guardian", "the washington post", "financial times", "ft",
     "npr", "pbs", "afp", "agence france-presse", "deutsche welle", "dw",
     "france 24", "al jazeera", "cnbc", "forbes", "time", "the hindu",
-    "world health organization", "who", "cdc", "nasa", "nature", "science"
+    "world health organization", "who", "cdc", "nasa", "nature", "science",
+    "space.com", "sciencedaily", "european space agency", "esa",
+    "national institutes of health", "nih", "politico", "axios",
+    "cbs news", "abc news", "nbc news", "sky news", "upi", "un news",
+    "bank for international settlements", "bis"
 }
 
 RSS_TOPICS = {
@@ -49,7 +53,9 @@ STOP_AND_GENERIC_WORDS = {
     'yesterday', 'tomorrow', 'new', 'could', 'would', 'have', 'has', 'had', 'been',
     'were', 'announced', 'issued', 'expand', 'state', 'scheduled', 'tonight', 'inside',
     'reveal', 'warning', 'watch', 'video', 'before', 'gets', 'banned', 'rich', 'hours',
-    'trick', 'absolutely', 'shocked', 'closed', 'doors', 'these', 'what', 'development'
+    'trick', 'absolutely', 'shocked', 'closed', 'doors', 'these', 'what', 'development',
+    'system', 'total', 'manual', 'personal', 'digital', 'standard', 'standard-issued',
+    'immediately', 'general', 'midnight', 'story', 'article', 'update', 'daily', 'global', 'world'
 }
 
 def extract_search_terms(headline: str, body_text: str = "", max_words: int = 5) -> tuple:
@@ -60,15 +66,20 @@ def extract_search_terms(headline: str, body_text: str = "", max_words: int = 5)
     """
     text = headline.strip() if headline and len(headline.strip()) > 5 else body_text.strip()
     if not headline.strip() and text:
-        first_sent = re.split(r'[.!?\n]', text)[0]
-        text = first_sent if len(first_sent.split()) >= 4 else text[:150]
+        # Use initial passage (up to 250 chars) to gather substantive entities across clauses
+        text = text[:250]
         
     text = re.sub(r'^[A-Za-z\s]+[-—]\s*', '', text)
     text = re.sub(r'\(reuters\)|\(ap\)|\(afp\)', '', text, flags=re.IGNORECASE)
     
     # Clean words
     words = [w.lower() for w in re.sub(r'[^a-zA-Z0-9\$\-\s]', ' ', text).split() if len(w) > 2]
-    salient_words = [w for w in words if w not in STOP_AND_GENERIC_WORDS]
+    salient_words = []
+    seen = set()
+    for w in words:
+        if w not in STOP_AND_GENERIC_WORDS and w not in seen:
+            salient_words.append(w)
+            seen.add(w)
     
     if not salient_words:
         salient_words = words[:max_words]
@@ -176,10 +187,11 @@ def verify_realtime_news(headline: str, body_text: str = "", domain: str = "") -
                 fact_check_details = f"Fact-check / debunk detected from {art['source']}: '{art['title']}'"
                 break
                 
-        # Substantive entity overlap check
-        overlap = sum(1 for term in salient_set if term in title_lower)
-        # Require at least 2 distinctive terms or single rare multi-part term
-        if overlap >= 2 or (len(salient_set) <= 2 and overlap >= 1):
+        # Substantive entity overlap check using whole-word matching to prevent substring false-positives
+        overlap = sum(1 for term in salient_set if re.search(r'\b' + re.escape(term) + r'\b', title_lower))
+        # Require substantive entity overlap (scaled to query length) to eliminate coincidental keyword hits
+        min_overlap = 2 if len(salient_set) < 4 else max(3, int(len(salient_set) * 0.38))
+        if overlap >= min_overlap:
             is_trusted = any(h_src in src_lower for h_src in HIGH_AUTHORITY_SOURCES)
             if is_trusted:
                 trusted_matches += 1
@@ -192,8 +204,9 @@ def verify_realtime_news(headline: str, body_text: str = "", domain: str = "") -
     total_relevant = len(relevant_articles)
     
     # Calculate Corroboration Rating (0 to 100)
+    # Robust anti-hoax guard: Unverified web hits without verified tier-1 wires must NOT give high scores.
     if fact_check_detected:
-        corroboration_score = 12
+        corroboration_score = 10
         corroboration_status = "Debunked by Fact-Checking Media"
         badge = "Debunked"
     elif trusted_matches >= 2:
@@ -204,16 +217,16 @@ def verify_realtime_news(headline: str, body_text: str = "", domain: str = "") -
         corroboration_score = 88
         corroboration_status = "Corroborated by Major News Wire"
         badge = "Corroborated"
-    elif total_relevant >= 3:
-        corroboration_score = 75
-        corroboration_status = f"Corroborated by {total_relevant} General Media Reports"
-        badge = "Corroborated"
+    elif total_relevant >= 4:
+        corroboration_score = 45
+        corroboration_status = f"Unverified Secondary Mentions (No Verified News Wires)"
+        badge = "Unverified"
     elif total_relevant >= 1:
-        corroboration_score = 55
-        corroboration_status = f"Limited Media Coverage ({total_relevant} source)"
+        corroboration_score = 30
+        corroboration_status = f"Limited Unverified Mentions ({total_relevant} non-wire source)"
         badge = "Unverified"
     else:
-        corroboration_score = 25
+        corroboration_score = 20
         corroboration_status = "Uncorroborated on Live Global News Wires"
         badge = "Uncorroborated"
         

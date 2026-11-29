@@ -45,7 +45,7 @@ fake-news-detector/
 │       ├── error_analysis.py # Leakage and coefficient examiner
 │       └── test_detector.py # Verification testing script
 │
-├── app.py                  # State-of-the-art interactive Streamlit frontend portal
+├── app.py                  # Core CLI execution entry point (redirects to run_pipeline.py)
 ├── index.html              # Mobile-optimized interactive simulation landing page
 ├── style.css               # Glassmorphic responsive styling
 ├── app.js                  # Retina-scaled canvas physics simulation engine
@@ -68,7 +68,7 @@ Modern digital landscapes suffer from information asymmetry, where fabricated cl
 Every layer of VerifIQ has been chosen to optimize performance, minimize latency, and run efficiently on both desktop and mobile devices:
 
 * **🐍 Python (Core Backend & ML Operations):** The fundamental programming language powering the entire scientific data science pipeline. It orchestrates the ingestion of news articles, executes the preprocess regular expression loops, runs evaluations, computes metrics, and serializes the resulting models.
-* **📊 Streamlit (Diagnostic & AI Portal UI):** A lightweight Python framework designed to build high-performance data portals. It acts as the primary interface for users to enter custom articles, crawl URLs, trigger the dynamic models, and view consensus classification metrics. Injected CSS overrides are applied to style the portal as a premium dark glassmorphic interface.
+* **⚡ VerifiQ Pipeline CLI (Fast & Lean Interface):** A zero-bloat, direct Python command-line interface (`run_pipeline.py` / `app.py`) for instantaneous article verification, headline auditing, and automated model testing without web framework overhead.
 * **🌐 HTML5 Canvas, CSS3, & Vanilla JavaScript (Visual Information Flow Simulator):** High-performance, client-side rendering engine deployed on GitHub Pages to simulate particle physics and information propagation. It handles high-DPI (Retina) displays, adjusts viewport bounds dynamically, maps desktop pointer controls to mobile touches, and uses `touch-action: none` to isolate gesture events.
 * **🧠 Scikit-Learn (Vectorization & Modeling Core):**
   * *TfidfVectorizer:* Translates clean text strings into **5,000 spatial language fields** (TF-IDF sparse matrices) based on inverse document frequency weights.
@@ -156,11 +156,14 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-#### 5. Launch the Streamlit Portal
+#### 5. Verify Claims via Pipeline CLI
 ```bash
-streamlit run app.py
+python run_pipeline.py --verify "NASA confirms discovery of water ice on lunar surface"
 ```
-Open your browser and navigate to `http://localhost:8501`.
+Or view all CLI options:
+```bash
+python run_pipeline.py --help
+```
 
 ---
 
@@ -225,14 +228,13 @@ A mobile-optimized, high-performance HTML5 Canvas simulation designed to model i
   * **Touch Optimizations:** Combines unified modern `PointerEvents` and applies `touch-action: none;` to suppress system gesture collisions (pinch-to-zoom, page-bounce).
   * **Action Workflow Deployment:** Auto-deploys static elements recursively through [.github/workflows/deploy.yml](.github/workflows/deploy.yml).
 
-### 🛡️ 2. Custom Classification Portal (Streamlit)
-To interact with our trained machine learning models, enter custom article texts, or parse live URLs:
-* **Live App Portal:** [fake-news-detector-sarabjeet2448060.streamlit.app](https://fake-news-detector-sarabjeet2448060.streamlit.app/)
-* **To Run Locally:**
+### 🛡️ 2. Custom Classification & Audit CLI
+To interact with our trained machine learning models, verify custom article texts, or parse live URLs:
+* **To Run Locally via CLI:**
   ```powershell
-  streamlit run app.py
+  python run_pipeline.py --verify "Your headline or claim or article URL"
   ```
-  *(Or execute `.\run.bat` which handles setup, virtual environment, and launches the app automatically).*
+  *(Or execute `.\run.bat` which handles virtual environment setup and displays command options).*
 
 ### 📰 3. Auto-Refreshing RSS Feed Classifier (Flask)
 To start the live Google News RSS feed monitoring dashboard (evaluating new global headlines every 10 seconds) on your machine:

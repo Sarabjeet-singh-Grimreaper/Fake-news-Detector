@@ -34,6 +34,11 @@
                 <span id="sound-icon" aria-hidden="true">🔇</span>
                 <span id="sound-text">Sound: Off</span>
             </button>
+            <button id="btn-open-audit" class="hud-btn" style="border-color: rgba(56, 189, 248, 0.4); color: var(--accent-cyan); background: rgba(56, 189, 248, 0.1);" aria-label="Open News Credibility Scanner">
+                <span class="hud-btn-icon" aria-hidden="true">⚡</span>
+                <span>Test News Claim</span>
+                <kbd class="kbd-badge">T</kbd>
+            </button>
         </div>
 
         <div class="hud-right">
@@ -41,10 +46,6 @@
                 <span class="pulse-indicator" aria-hidden="true"></span>
                 <span id="fps-val">60</span> FPS
             </div>
-            <a href="https://fake-news-detector-sarabjeet2448060.streamlit.app/" id="streamlit-app-link" target="_blank" class="hud-btn hud-btn-cta" rel="noopener noreferrer">
-                <span>Launch Live AI Portal</span>
-                <span aria-hidden="true">🚀</span>
-            </a>
         </div>
     </header>
 
@@ -173,6 +174,67 @@
             </div>
         </footer>
     </main>
+
+    <!-- Interactive In-Browser Credibility Audit Drawer (DESIGN.md Spec) -->
+    <div id="audit-drawer-overlay" class="audit-drawer-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-audit-title">
+        <div class="audit-card">
+            <div class="audit-header">
+                <div class="audit-title" id="modal-audit-title">
+                    <span aria-hidden="true">🛡️</span>
+                    <span>Live Credibility Scanner</span>
+                </div>
+                <button type="button" id="btn-close-audit" class="btn-close-modal" aria-label="Close Scanner">✕</button>
+            </div>
+
+            <p style="color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5;">
+                Test any article headline or claim directly in your browser. Analyzes linguistic integrity, clickbait tropes, and connects to live network particle dynamics.
+            </p>
+
+            <div class="audit-presets">
+                <span style="font-size: 0.75rem; color: var(--text-muted); align-self: center;">Presets:</span>
+                <button type="button" class="audit-chip-btn" data-claim="Scientists discover new deep-sea octopus species off the California coast">🔬 Science Discovery</button>
+                <button type="button" class="audit-chip-btn" data-claim="Federal Reserve holds benchmark interest rates steady at 5.25%">🏛️ Fed Interest Rates</button>
+                <button type="button" class="audit-chip-btn" data-claim="BREAKING: Secret government bunker discovered with mind control devices and cloned politicians!">🚨 Mind Control Bunker</button>
+                <button type="button" class="audit-chip-btn" data-claim="URGENT: Total manual reset tonight, all bank balances set to zero, withdraw cash immediately!">💸 Emergency Bank Reset</button>
+            </div>
+
+            <textarea id="audit-input" class="audit-input-area" placeholder="Paste news headline, statement, or claim to audit..."></textarea>
+
+            <button type="button" id="btn-submit-audit" class="btn-run-audit">
+                <span aria-hidden="true">⚡</span> Run Forensic Audit
+            </button>
+
+            <!-- Results Panel -->
+            <div id="audit-result-box" class="audit-result-box">
+                <div class="audit-score-hero">
+                    <div>
+                        <div id="audit-verdict" class="audit-verdict-title" style="color: var(--accent-real);">VERIFIED AUTHENTIC</div>
+                        <div id="audit-risk-badge" style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">LOW THREAT LEVEL</div>
+                    </div>
+                    <div id="audit-score-val" class="audit-score-pill" style="color: var(--accent-real);">88%</div>
+                </div>
+
+                <div class="audit-signals-grid">
+                    <div class="audit-signal-item">
+                        <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase;">Clickbait Index</div>
+                        <div id="signal-clickbait" class="audit-signal-val" style="color: var(--accent-real);">Low (0.1)</div>
+                    </div>
+                    <div class="audit-signal-item">
+                        <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase;">Lexical Variety</div>
+                        <div id="signal-lexical" class="audit-signal-val" style="color: var(--accent-cyan);">High (84%)</div>
+                    </div>
+                    <div class="audit-signal-item">
+                        <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase;">Rhetorical Style</div>
+                        <div id="signal-rhetoric" class="audit-signal-val" style="color: var(--accent-real);">Objective</div>
+                    </div>
+                </div>
+
+                <div id="audit-reason" class="audit-explanation-text">
+                    Linguistic markers align with credible institutional reporting standards. Zero sensationalist clickbait triggers or emergency panic tropes detected.
+                </div>
+            </div>
+        </div>
+    </div>
     
     <!-- Script -->
     <script src="app.js"></script>

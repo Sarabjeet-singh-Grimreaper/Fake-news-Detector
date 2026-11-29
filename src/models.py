@@ -36,7 +36,8 @@ def get_models():
             ("rf", rf),
             ("svm", svm)
         ],
-        voting="soft"
+        voting="soft",
+        weights=[2.0, 0.4, 2.0]
     )
     
     return {
