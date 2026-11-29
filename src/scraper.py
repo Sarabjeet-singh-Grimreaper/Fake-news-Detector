@@ -1,17 +1,32 @@
 import socket
 import ipaddress
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 import requests
 from bs4 import BeautifulSoup
 import re
 import json
 
 MAX_PAYLOAD_BYTES = 2 * 1024 * 1024  # 2 MB max to prevent memory exhaustion
+ALLOWED_PORTS = {80, 443}
+MAX_REDIRECTS = 5
+
+CLOUD_METADATA_IPS = {
+    "169.254.169.254",    # AWS, Azure, GCP, DigitalOcean, OpenStack
+    "169.254.170.2",      # AWS ECS task metadata
+    "fd00:ec2::254"       # AWS IPv6 metadata
+}
+
+BLOCKED_HOSTNAMES = {
+    "metadata.google.internal",
+    "metadata.internal",
+    "instance-data",
+    "localhost"
+}
 
 def is_safe_url(url: str):
     """
-    Validates scheme and guards against SSRF by rejecting loopback, link-local,
-    private, and non-HTTP(S) addresses.
+    Validates scheme, port, hostnames, and guards against SSRF by rejecting loopback,
+    link-local, cloud metadata, private, and non-HTTP(S) addresses.
     """
     try:
         parsed = urlparse(url)
@@ -22,25 +37,42 @@ def is_safe_url(url: str):
         if not hostname:
             return False, "Invalid URL: missing hostname."
             
-        if hostname.lower() in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
-            return False, "Access to localhost and loopback addresses is prohibited."
+        hostname_clean = hostname.strip().lower()
+        if hostname_clean in BLOCKED_HOSTNAMES or hostname_clean in ("127.0.0.1", "::1", "0.0.0.0"):
+            return False, "Access to localhost, internal, or metadata hostnames is prohibited."
             
-        # Resolve address to check IP range
-        addr_info = socket.getaddrinfo(hostname, None)
+        # Port restrictions: only allow standard web ports
+        port = parsed.port
+        if port is not None and port not in ALLOWED_PORTS:
+            return False, f"Access to non-standard port ({port}) is prohibited. Only ports 80 and 443 are allowed."
+
+        # Quick check for cloud metadata IP strings
+        if hostname_clean in CLOUD_METADATA_IPS:
+            return False, "Access to cloud instance metadata service is strictly prohibited."
+
+        # Resolve address to check IP range (DNS resolution check)
+        try:
+            addr_info = socket.getaddrinfo(hostname_clean, None)
+        except socket.gaierror as e:
+            return False, f"Could not resolve hostname '{hostname}': {str(e)}"
+
         for _, _, _, _, sockaddr in addr_info:
             ip_str = sockaddr[0]
+            if ip_str in CLOUD_METADATA_IPS:
+                return False, "Access to cloud instance metadata service is strictly prohibited."
+                
             ip = ipaddress.ip_address(ip_str)
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-                return False, f"Access to private or local network address ({ip_str}) is prohibited."
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified:
+                return False, f"Access to private, link-local, or loopback network address ({ip_str}) is prohibited."
                 
         return True, ""
     except Exception as e:
-        return False, f"URL resolution error: {str(e)}"
+        return False, f"URL security validation error: {str(e)}"
 
-def scrape_article(url):
+def scrape_article(url: str):
     """
-    Fetches the web page at the given URL with SSRF guards and size limits,
-    extracts the article title and main body text, and removes boilerplate.
+    Fetches the web page at the given URL with comprehensive SSRF guards,
+    step-by-step redirect inspection, size limits, and robust metadata extraction.
     """
     if not url or not isinstance(url, str):
         return {"error": "Invalid URL provided."}
@@ -58,11 +90,38 @@ def scrape_article(url):
         return {"error": msg}
 
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9"
     }
     
+    current_url = url
     try:
-        response = requests.get(url, headers=headers, timeout=12, stream=True)
+        session = requests.Session()
+        redirect_count = 0
+        response = None
+        
+        while redirect_count <= MAX_REDIRECTS:
+            # Enforce SSRF validation on every redirect hop
+            is_hop_safe, hop_msg = is_safe_url(current_url)
+            if not is_hop_safe:
+                return {"error": f"Redirect blocked by security filter: {hop_msg}"}
+                
+            response = session.get(current_url, headers=headers, timeout=10, stream=True, allow_redirects=False)
+            
+            # Check for redirect status codes
+            if response.status_code in (301, 302, 303, 307, 308):
+                location = response.headers.get("Location")
+                if not location:
+                    break
+                current_url = urljoin(current_url, location)
+                redirect_count += 1
+            else:
+                break
+                
+        if redirect_count > MAX_REDIRECTS:
+            return {"error": "Maximum redirection limit exceeded."}
+            
         response.raise_for_status()
         
         raw_ct = response.headers.get("Content-Type", "")

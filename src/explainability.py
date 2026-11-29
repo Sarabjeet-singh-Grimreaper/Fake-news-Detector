@@ -9,37 +9,57 @@ DENSE_FEATURE_NAMES = [
     "Polarity", "Subjectivity", "Emotional Intensity"                               # Group F
 ]
 
-def explain_prediction(text_raw: str, clean_str: str, vectorized_tfidf, dense_feats_list, model, vectorizer, dense_scaled=None) -> dict:
+def explain_prediction(text_raw: str, clean_str: str, vectorized_tfidf, dense_feats_list, model, vectorizer, dense_scaled=None, fallback_model=None) -> dict:
     """
     Computes local feature contribution explanations (normalized decision influence shares)
-    for a given news article prediction based on linear model coefficients.
+    for a given news article prediction based on linear model coefficients or surrogate models.
     Uses scaled dense values for exact mathematical dot-product attribution.
     """
-    # 2. Extract linear coefficients (supports LogisticRegression, SGDClassifier, CalibratedClassifierCV, or VotingClassifier)
+    import os
+    import pickle
+    
+    # 2. Extract linear coefficients (supports LogisticRegression, SGDClassifier, CalibratedClassifierCV, VotingClassifier, or surrogate)
     coefficients = None
     if hasattr(model, "coef_") and model.coef_ is not None:
         coefficients = model.coef_[0]
+    elif hasattr(model, "named_estimators_"):
+        # Check named estimators in VotingClassifier
+        if "logreg" in model.named_estimators_ and hasattr(model.named_estimators_["logreg"], "coef_"):
+            coefficients = model.named_estimators_["logreg"].coef_[0]
+        else:
+            for est in model.named_estimators_.values():
+                if hasattr(est, "coef_") and est.coef_ is not None:
+                    coefficients = est.coef_[0]
+                    break
     elif hasattr(model, "estimators_"):
         for est in model.estimators_:
             if hasattr(est, "coef_") and est.coef_ is not None:
                 coefficients = est.coef_[0]
                 break
-    elif hasattr(model, "estimator"):
-        base_model = None
-        if hasattr(model.estimator, "estimators_"):
-            for name, est in model.estimator.estimators_:
-                if hasattr(est, "coef_"):
-                    base_model = est
+            elif hasattr(est, "estimator") and hasattr(est.estimator, "coef_"):
+                coefficients = est.estimator.coef_[0]
+                break
+            elif hasattr(est, "calibrated_classifiers_"):
+                for cal in est.calibrated_classifiers_:
+                    sub = getattr(cal, "estimator", getattr(cal, "base_estimator", None))
+                    if hasattr(sub, "coef_"):
+                        coefficients = sub.coef_[0]
+                        break
+                if coefficients is not None:
                     break
-        elif hasattr(model, "calibrated_classifiers_"):
-            for cal in model.calibrated_classifiers_:
-                estimator = getattr(cal, "estimator", getattr(cal, "base_estimator", None))
-                if hasattr(estimator, "coef_"):
-                    base_model = estimator
-                    break
-        
-        if base_model is not None and hasattr(base_model, "coef_"):
-            coefficients = base_model.coef_[0]
+
+    # If model is Random Forest or tree ensemble lacking coef_, use fallback surrogate
+    if coefficients is None:
+        if fallback_model is not None and hasattr(fallback_model, "coef_"):
+            coefficients = fallback_model.coef_[0]
+        elif os.path.exists("models/logreg_model.pkl"):
+            try:
+                with open("models/logreg_model.pkl", "rb") as f:
+                    surrogate = pickle.load(f)
+                    if hasattr(surrogate, "coef_"):
+                        coefficients = surrogate.coef_[0]
+            except Exception:
+                pass
 
     if coefficients is None:
         return {"error": "Model does not support coefficient extraction for explainability."}

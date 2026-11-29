@@ -757,45 +757,53 @@ function runClientSideAudit(text) {
     let clickbaitScore = (clickbaitWords * 0.8) + (capsWords * 0.4) + (exclamationMarks * 0.5);
     
     // 3. Credibility Indicators
-    const credKeywords = (lower.match(/\b(scientists|researchers|university|announced|official|published|study|discovery|federal reserve|interest rates|settled|crude)\b/g) || []).length;
+    const credKeywords = (lower.match(/\b(scientists|researchers|university|announced|official|published|study|discovery|federal reserve|interest rates|settled|crude|reuters|associated press|reported|statement)\b/g) || []).length;
     
-    // Compute Score
-    let score = 50;
+    // Dynamically compute calibrated heuristic score (0 - 100)
+    let baseScore = 50.0;
+    
+    // Penalties
+    baseScore -= Math.min(35.0, clickbaitScore * 12.0);
+    if (capsWords > 1) baseScore -= Math.min(15.0, capsWords * 5.0);
+    if (exclamationMarks > 1) baseScore -= Math.min(15.0, exclamationMarks * 6.0);
+    if (isPanicHoax) baseScore -= 40.0;
+
+    // Credibility rewards
+    baseScore += Math.min(35.0, credKeywords * 14.0);
+
+    const words = text.trim().split(/\s+/);
+    const uniqueWords = new Set(words.map(w => w.toLowerCase())).size;
+    const lexicalVariety = words.length > 0 ? (uniqueWords / words.length) : 0;
+    if (words.length >= 8 && lexicalVariety > 0.7) {
+        baseScore += 8.0;
+    }
+
+    let score = Math.max(5, Math.min(95, Math.round(baseScore)));
     let verdict = "CONTESTED / UNVERIFIED";
     let verdictColor = "var(--accent-unverified)";
     let riskLabel = "MODERATE THREAT LEVEL";
-    let reason = "Moderate linguistic signals. Manual verification across authoritative wire services is recommended.";
+    let reason = "Heuristic estimate: Moderate linguistic signals detected. Run full Python pipeline for multi-model verification.";
     
-    if (isPanicHoax) {
-        score = 8;
+    if (isPanicHoax || score <= 25) {
         verdict = "HIGH-RISK DISINFORMATION";
         verdictColor = "var(--accent-fake)";
         riskLabel = "CRITICAL RISK";
-        reason = "Severe viral panic hoax tropes and fabricated conspiracy markers detected with zero institutional attribution.";
+        reason = "Heuristic match: High concentration of viral panic hoax tropes and fabricated conspiracy markers detected.";
     } else if (clickbaitScore >= 2.0 && credKeywords === 0) {
-        score = 16;
         verdict = "SENSATIONAL CLICKBAIT";
         verdictColor = "var(--accent-fake)";
         riskLabel = "HIGH THREAT LEVEL";
-        reason = "Exaggerated emotional lures, all-caps urgency framing, and sensational punctuation detected.";
-    } else if (credKeywords >= 2 && clickbaitScore <= 0.8) {
-        score = 88;
-        verdict = "VERIFIED AUTHENTIC";
+        reason = "Heuristic match: Exaggerated emotional lures, all-caps urgency framing, and sensational punctuation detected.";
+    } else if (score >= 70) {
+        verdict = "PROBABLE AUTHENTIC (HEURISTIC)";
         verdictColor = "var(--accent-real)";
         riskLabel = "LOW THREAT LEVEL";
-        reason = "Structured institutional reporting format. Objective lexicon aligns with verified scientific and economic journalism.";
-    } else if (credKeywords > clickbaitScore) {
-        score = 74;
-        verdict = "LIKELY AUTHENTIC";
-        verdictColor = "var(--accent-real)";
-        riskLabel = "LOW RISK";
-        reason = "Objective reporting tone with standard journalistic framing.";
+        reason = "Heuristic match: Structured reporting format with objective terminology and low sensationalism.";
     } else {
-        score = 38;
-        verdict = "SUSPICIOUS / UNVERIFIED";
+        verdict = "UNVERIFIED / MIXED SIGNALS";
         verdictColor = "var(--accent-unverified)";
-        riskLabel = "ELEVATED RISK";
-        reason = "Speculative terminology lacking direct citations or independent corroboration.";
+        riskLabel = "MODERATE RISK";
+        reason = "Heuristic match: Mixed linguistic markers. Full corroboration against live news wires is required.";
     }
     
     // Update Result UI

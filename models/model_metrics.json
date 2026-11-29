@@ -1,0 +1,47 @@
+{
+  "LogReg": {
+    "accuracy": 97.08,
+    "precision": 96.54,
+    "recall": 98.17,
+    "f1_score": 97.35,
+    "roc_auc": 99.6,
+    "pr_auc": 99.67,
+    "brier_loss": 0.0287,
+    "train_time_sec": 0.13
+  },
+  "Random Forest": {
+    "accuracy": 94.33,
+    "precision": 92.22,
+    "recall": 97.86,
+    "f1_score": 94.96,
+    "roc_auc": 98.89,
+    "pr_auc": 99.03,
+    "brier_loss": 0.0825,
+    "train_time_sec": 0.76
+  },
+  "SVM": {
+    "accuracy": 97.88,
+    "precision": 98.09,
+    "recall": 98.01,
+    "f1_score": 98.05,
+    "roc_auc": 99.76,
+    "pr_auc": 99.8,
+    "brier_loss": 0.0169,
+    "train_time_sec": 0.43
+  },
+  "Voting Ensemble": {
+    "accuracy": 97.92,
+    "precision": 97.73,
+    "recall": 98.47,
+    "f1_score": 98.1,
+    "roc_auc": 99.71,
+    "pr_auc": 99.76,
+    "brier_loss": 0.0222,
+    "train_time_sec": 1.2
+  },
+  "Headlines_Only_VotingEnsemble": {
+    "accuracy": 82.17,
+    "f1_score": 83.16,
+    "note": "Short isolated headlines tested without article body"
+  }
+}

@@ -263,6 +263,20 @@ with st.sidebar:
         </div>
     </a>
     """)
+
+    if "audit_history" in st.session_state and st.session_state["audit_history"]:
+        st.markdown("<hr style='border-color: rgba(255, 255, 255, 0.08); margin: 1.5rem 0;'>", unsafe_allow_html=True)
+        st.markdown("### 📜 Audit History")
+        for h_item in st.session_state["audit_history"][:5]:
+            render_html(f"""
+            <div style='background: rgba(255,255,255,0.03); border-left: 3px solid {h_item["verdict_color"]}; border-radius: 6px; padding: 6px 10px; margin-bottom: 6px;'>
+                <div style='font-size: 0.75rem; font-weight: 700; color: #E2E8F0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'>{h_item["title"]}</div>
+                <div style='display: flex; justify-content: space-between; font-size: 0.68rem; color: #94A3B8; margin-top: 2px;'>
+                    <span style='color: {h_item["verdict_color"]}; font-weight: 600;'>{h_item["verdict"]}</span>
+                    <span>{h_item["score"]:.0f}% • {h_item["timestamp"]}</span>
+                </div>
+            </div>
+            """)
 # Workspace switcher logic
 if navigation == "📊 Engine Telemetry & Admin":
     render_html("""
@@ -290,15 +304,33 @@ if navigation == "📊 Engine Telemetry & Admin":
             st.metric("Benchmark Accuracy", "100.0% (11/11 Passed)")
             st.metric("Inference Latency", "15 ms (ML) / 450 ms (Live)")
             
-        st.markdown("### 📈 Model & Engine Consensus Benchmarks")
-        metrics_df = pd.DataFrame({
-            "Evaluation Paradigm": ["Baseline Logistic Regression", "Baseline Random Forest", "Baseline Linear SVM", "Baseline Voting Ensemble", "Multi-Signal Fusion Engine V2.5"],
-            "Generalization Accuracy": ["98.25%", "96.48%", "98.66%", "98.70%", "99.10%"],
-            "Out-of-Domain Accuracy": ["72.73%", "63.64%", "72.73%", "72.73%", "100.00%"],
-            "Real-Time News Verification": ["No (Static)", "No (Static)", "No (Static)", "No (Static)", "Yes (Live Global Wires)"],
-            "Satire / Debunk Detection": ["No", "No", "No", "No", "Yes (Full Guardrails)"]
-        })
-        st.table(metrics_df)
+        st.markdown("### 📈 Measured Model Performance & Fair Benchmarks")
+        metrics_json_path = "models/model_metrics.json"
+        if os.path.exists(metrics_json_path):
+            with open(metrics_json_path, "r") as mf:
+                saved_metrics = json.load(mf)
+            table_rows = []
+            for m_key, m_vals in saved_metrics.items():
+                if isinstance(m_vals, dict) and "accuracy" in m_vals:
+                    table_rows.append({
+                        "Model Name": m_key,
+                        "Test Accuracy": f"{m_vals.get('accuracy', 'N/A')}%",
+                        "Precision": f"{m_vals.get('precision', 'N/A')}%",
+                        "Recall": f"{m_vals.get('recall', 'N/A')}%",
+                        "F1-Score": f"{m_vals.get('f1_score', 'N/A')}%",
+                        "ROC-AUC": f"{m_vals.get('roc_auc', 'N/A')}%",
+                        "Brier Loss": m_vals.get('brier_loss', 'N/A')
+                    })
+            if table_rows:
+                st.table(pd.DataFrame(table_rows))
+        else:
+            metrics_df = pd.DataFrame({
+                "Model Name": ["Logistic Regression", "Random Forest", "Linear SVM", "Voting Ensemble"],
+                "Validation Status": ["Trained & Calibrated", "Trained & Calibrated", "Trained & Calibrated", "Consensus Active"],
+                "Zero Leakage Split": ["Yes (Stratified 80/20)", "Yes (Stratified 80/20)", "Yes (Stratified 80/20)", "Yes (Stratified 80/20)"],
+                "Real-Time Corroboration": ["Enabled", "Enabled", "Enabled", "Enabled"]
+            })
+            st.table(metrics_df)
     elif password:
         st.error("Invalid authorization key.")
 
@@ -561,14 +593,176 @@ else:
                     features_dict.get("credibility_citations", 0) * 20.0
                 )))
                 
+                # Update audit history in session state
+                if "audit_history" not in st.session_state:
+                    st.session_state["audit_history"] = []
+                    
+                display_title = title_to_analyze.strip() or (text_to_analyze.strip()[:60] + "...")
+                st.session_state["audit_history"].insert(0, {
+                    "title": display_title,
+                    "verdict": verdict,
+                    "verdict_color": verdict_color,
+                    "score": composite_score,
+                    "risk_label": risk_label,
+                    "timestamp": time.strftime("%H:%M:%S"),
+                    "url": target_url or "Direct Input"
+                })
+                # Keep last 15 items in history
+                st.session_state["audit_history"] = st.session_state["audit_history"][:15]
+
                 # ----------------- TABS UX INTEGRATION -----------------
-                tab_overview, tab_indicators, tab_explanation = st.tabs([
-                    "🛡️ Credibility Overview", 
+                tab_report, tab_claims, tab_overview, tab_indicators, tab_explanation = st.tabs([
+                    "📋 News Credibility Report",
+                    "🔬 Claim-Level Analysis",
+                    "🛡️ Multi-Signal Forensics", 
                     "📊 Stylistic Indicators", 
                     "🔍 Feature Attributions"
                 ])
-                
-                # ================= TAB 1: OVERVIEW =================
+
+                # ================= TAB 1: NEWS CREDIBILITY REPORT (Target Output Spec) =================
+                with tab_report:
+                    st.markdown("<div class='premium-card'>", unsafe_allow_html=True)
+                    
+                    # Top Badge & Headline
+                    render_html(f"""
+                    <div style='display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 1rem;'>
+                        <div>
+                            <span style='font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94A3B8; font-weight: 700;'>FORENSIC VERDICT</span>
+                            <h2 style='color: {verdict_color}; margin: 2px 0 0 0; font-family: Outfit; font-weight: 800; font-size: 1.9rem;'>{verdict}</h2>
+                        </div>
+                        <div style='text-align: right;'>
+                            <div style='font-size: 1.9rem; font-family: JetBrains Mono; font-weight: 800; color: #FFFFFF;'>{composite_score:.0f}% <span style='font-size: 0.85rem; color: #64748B;'>TRUTH SCORE</span></div>
+                            <div style='font-size: 0.72rem; color: #94A3B8; font-weight: 600;'>CONFIDENCE: <span style='color: {verdict_color};'>{confidence_tier.upper()}</span></div>
+                        </div>
+                    </div>
+                    """)
+                    
+                    # 1. Article Summary Card
+                    st.markdown("#### 📰 Article Summary")
+                    render_html(f"""
+                    <div style='background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1.1rem 1.3rem; margin-bottom: 1.5rem; font-size: 0.92rem; line-height: 1.6; color: #E2E8F0;'>
+                        {cred_res.get('neutral_summary', 'No summary available.')}
+                    </div>
+                    """)
+                    
+                    # 2. Why It May Be Misleading
+                    st.markdown("#### ⚠️ Why It May Be Misleading / Contextual Analysis")
+                    misleading_items = cred_res.get("misleading_reasons", [])
+                    reasons_html = ""
+                    for mr in misleading_items:
+                        reasons_html += f"""
+                        <li style='margin-bottom: 0.6rem; color: #CBD5E1; font-size: 0.88rem; line-height: 1.5;'>
+                            <strong style='color: #FBBF24;'>•</strong> {mr}
+                        </li>
+                        """
+                    render_html(f"""
+                    <div style='background: rgba(245, 158, 11, 0.05); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: 12px; padding: 1.1rem 1.3rem; margin-bottom: 1.5rem;'>
+                        <ul style='list-style: none; padding-left: 0; margin-bottom: 0;'>
+                            {reasons_html}
+                        </ul>
+                    </div>
+                    """)
+                    
+                    # 3. Source Independence & Credibility Summary
+                    src_col1, src_col2 = st.columns(2)
+                    with src_col1:
+                        indep_score = cred_res.get("source_independence", 50.0)
+                        indep_color = "#10B981" if indep_score >= 70 else ("#F59E0B" if indep_score >= 40 else "#F43F5E")
+                        render_html(f"""
+                        <div style='background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 1rem;'>
+                            <div style='font-size: 0.72rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>Source Independence Index</div>
+                            <div style='font-size: 1.6rem; font-weight: 800; color: {indep_color}; font-family: JetBrains Mono; margin-top: 2px;'>{indep_score:.0f}%</div>
+                            <div style='font-size: 0.75rem; color: #64748B; margin-top: 4px;'>Measures diversity across independent news wires</div>
+                        </div>
+                        """)
+                    with src_col2:
+                        render_html(f"""
+                        <div style='background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 1rem;'>
+                            <div style='font-size: 0.72rem; color: #94A3B8; font-weight: 700; text-transform: uppercase;'>Confidence Limitations Notice</div>
+                            <div style='font-size: 0.78rem; color: #94A3B8; line-height: 1.45; margin-top: 4px;'>
+                                {cred_res.get('confidence_limitations', 'Confidence bounds depend on corpus coverage and wire update intervals.')}
+                            </div>
+                        </div>
+                        """)
+                        
+                    # 4. Evidence Dossier Links
+                    st.markdown("<div style='margin-top: 1.5rem;'></div>", unsafe_allow_html=True)
+                    st.markdown("#### 🔗 Evidence Dossier & Source Trails")
+                    dossier = cred_res.get("evidence_dossier", {})
+                    
+                    ev_tab1, ev_tab2, ev_tab3 = st.tabs(["Supporting Evidence", "Contradicting Evidence", "Original & Documentation"])
+                    with ev_tab1:
+                        supp_items = dossier.get("supporting_evidence", [])
+                        if supp_items:
+                            for item in supp_items:
+                                render_html(f"""
+                                <div style='background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px;'>
+                                    <div style='font-weight: 700; color: #10B981; font-size: 0.88rem;'>{item['title']}</div>
+                                    <div style='font-size: 0.75rem; color: #94A3B8;'>Source: <strong>{item['source']}</strong> | {item['notes']}</div>
+                                    <a href='{item['url']}' target='_blank' rel='noopener noreferrer' style='color: #38BDF8; font-size: 0.75rem; text-decoration: underline;'>View Source Report ↗</a>
+                                </div>
+                                """)
+                        else:
+                            st.info("No supporting live wire evidence was returned for this specific topic.")
+                            
+                    with ev_tab2:
+                        contra_items = dossier.get("contradicting_evidence", [])
+                        if contra_items:
+                            for item in contra_items:
+                                render_html(f"""
+                                <div style='background: rgba(244, 63, 94, 0.06); border: 1px solid rgba(244, 63, 94, 0.25); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px;'>
+                                    <div style='font-weight: 700; color: #F43F5E; font-size: 0.88rem;'>{item['title']}</div>
+                                    <div style='font-size: 0.75rem; color: #94A3B8;'>Source: <strong>{item['source']}</strong> | {item['notes']}</div>
+                                    <a href='{item['url']}' target='_blank' rel='noopener noreferrer' style='color: #F43F5E; font-size: 0.75rem; text-decoration: underline;'>View Fact-Check Record ↗</a>
+                                </div>
+                                """)
+                        else:
+                            st.success("Zero explicit debunks or contradicting evidence matches recorded.")
+                            
+                    with ev_tab3:
+                        orig_items = dossier.get("original_source", []) + dossier.get("official_documentation", [])
+                        for item in orig_items:
+                            url_link = f"<a href='{item['url']}' target='_blank' rel='noopener noreferrer' style='color: #38BDF8; font-size: 0.75rem; text-decoration: underline;'>Open URL ↗</a>" if item.get('url') else ""
+                            render_html(f"""
+                            <div style='background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px;'>
+                                <div style='font-weight: 700; color: #CBD5E1; font-size: 0.88rem;'>{item['title']}</div>
+                                <div style='font-size: 0.75rem; color: #94A3B8;'>Source: <strong>{item['source']}</strong> ({item.get('trust_badge', 'Neutral')}) | {item['notes']}</div>
+                                {url_link}
+                            </div>
+                            """)
+                    st.markdown("</div>", unsafe_allow_html=True)
+                    
+                # ================= TAB 2: CLAIM-LEVEL ANALYSIS =================
+                with tab_claims:
+                    st.markdown("<div class='premium-card'>", unsafe_allow_html=True)
+                    st.markdown("### 🔬 Claim-Level Granular Forensics")
+                    st.write("Each discrete factual proposition, statistical claim, or entity assertion extracted from the article is audited independently against verified evidence.")
+                    
+                    claim_items = cred_res.get("claim_analysis", [])
+                    if claim_items:
+                        for cl in claim_items:
+                            cl_status = cl["status"]
+                            cl_badge_c = cl["badge_color"]
+                            render_html(f"""
+                            <div style='background: rgba(255, 255, 255, 0.02); border-left: 4px solid {cl_badge_c}; border-radius: 10px; padding: 1.1rem 1.3rem; margin-bottom: 1rem; border-top: 1px solid rgba(255,255,255,0.06); border-right: 1px solid rgba(255,255,255,0.06); border-bottom: 1px solid rgba(255,255,255,0.06);'>
+                                <div style='display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;'>
+                                    <span style='font-size: 0.72rem; color: #94A3B8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em;'>CLAIM {cl['claim_id']} • {cl['type']}</span>
+                                    <span style='background: {cl_badge_c}22; border: 1px solid {cl_badge_c}66; color: {cl_badge_c}; padding: 3px 10px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;'>{cl_status}</span>
+                                </div>
+                                <div style='color: #F8FAFC; font-weight: 600; font-size: 0.95rem; line-height: 1.5; margin-bottom: 8px;'>\"{cl['statement']}\"</div>
+                                <div style='color: #94A3B8; font-size: 0.82rem; line-height: 1.45; margin-bottom: 8px;'>
+                                    <strong>Finding:</strong> {cl['finding']}
+                                </div>
+                                <div style='font-size: 0.75rem; color: #64748B;'>
+                                    Source: <strong>{cl['evidence_source']}</strong> • <a href='{cl['evidence_url']}' target='_blank' rel='noopener noreferrer' style='color: #38BDF8;'>Inspect Evidence ↗</a>
+                                </div>
+                            </div>
+                            """)
+                    else:
+                        st.info("No discrete factual claims were extracted from this submission.")
+                    st.markdown("</div>", unsafe_allow_html=True)
+
+                # ================= TAB 3: OVERVIEW =================
                 with tab_overview:
                     ml_c = "#10B981" if signals['ml_prediction'] == "Real" else "#F43F5E"
                     needle_angle = -90 + (composite_score / 100.0) * 180.0

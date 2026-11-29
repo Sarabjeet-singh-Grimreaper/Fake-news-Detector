@@ -280,5 +280,64 @@ class TestFakeNewsDetector(unittest.TestCase):
             feats_dict, feats_list = extract_dense_features(edge_str, cleaned, "Edge Case Title")
             self.assertEqual(len(feats_list), 12)
 
+    def test_fact_checking_claim_extraction_and_summary(self):
+        """Fact-Checking Engine Test: Verifies claims extraction, neutral summary, and evidence dossier."""
+        from src.fact_checking import extract_claims, generate_neutral_summary, structure_evidence_dossier
+        
+        sample_text = (
+            "The Federal Reserve announced on Tuesday that it plans to hold benchmark interest rates steady at 5.25%. "
+            "Chairman Powell stated that economic indicators register steady growth and inflation metrics remain aligned with long-term stabilization objectives. "
+            "Critics have claimed that the decision will cause immediate mortgage rate spikes."
+        )
+        claims = extract_claims(sample_text, title="Fed Holds Rates Steady")
+        self.assertGreaterEqual(len(claims), 2)
+        self.assertTrue(any("interest rates" in c["statement"].lower() for c in claims))
+        
+        summary = generate_neutral_summary(sample_text, title="Fed Holds Rates Steady")
+        self.assertIn("Fed Holds Rates Steady", summary)
+        self.assertIn("reports", summary.lower())
+        
+        dossier = structure_evidence_dossier("https://reuters.com/business", {}, {"domain": "reuters.com", "badge": "Trusted"}, [])
+        self.assertIn("original_source", dossier)
+        self.assertEqual(len(dossier["original_source"]), 1)
+
+    def test_scraper_enhanced_security_filters(self):
+        """Security Test: Verifies non-standard ports, cloud metadata IPs, and hostnames are blocked."""
+        from src.scraper import is_safe_url
+        
+        # Test non-standard port
+        safe_port, _ = is_safe_url("https://example.com:8443/article")
+        self.assertFalse(safe_port)
+        
+        # Test cloud metadata IP
+        safe_meta, _ = is_safe_url("http://169.254.169.254/latest/meta-data")
+        self.assertFalse(safe_meta)
+        
+        # Test cloud metadata hostname
+        safe_host, _ = is_safe_url("http://metadata.google.internal/computeMetadata/v1")
+        self.assertFalse(safe_host)
+
+    def test_credibility_engine_rich_report_schema(self):
+        """Integration Test: Verifies the credibility engine outputs the full fact-checking report schema."""
+        from src.credibility_engine import evaluate_comprehensive_credibility
+        
+        text = "Scientists at MIT announced a breakthrough discovery in solar energy efficiency reaching 38% conversion."
+        res = evaluate_comprehensive_credibility(
+            text=text,
+            title="Solar Energy Efficiency Breakthrough",
+            url="",
+            pipeline=None,
+            model=None,
+            check_realtime=False
+        )
+        self.assertIn("neutral_summary", res)
+        self.assertIn("claim_analysis", res)
+        self.assertIn("misleading_reasons", res)
+        self.assertIn("evidence_dossier", res)
+        self.assertIn("source_independence", res)
+        self.assertIn("confidence_limitations", res)
+        self.assertIsInstance(res["claim_analysis"], list)
+        self.assertIsInstance(res["misleading_reasons"], list)
+
 if __name__ == "__main__":
     unittest.main()
